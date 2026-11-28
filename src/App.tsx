@@ -1,5 +1,5 @@
 // C:\project\react\reducer\src\App.tsx
-import { useReducer, useState, useEffect, useMemo } from "react";
+import { useReducer, useState, useEffect, useMemo, useCallback } from "react";
 import Dashboard from "./components/Dashboard";
 import "./App.css";
 import { loadStudentData, saveStudentData } from "./utils/studentStorage"
@@ -8,11 +8,12 @@ import { getToday } from "./utils/date";
 import StudentList from "./components/StudentList";
 import StudentForm from "./components/StudentForm";
 import studentReducer from "./reducers/studentReducer";
+import { ACTION_TYPES } from "./constants/ActionTypes";
 
 // App 컴포넌트
 function App() {
-    const today = useMemo(() => getToday(), []);
-
+    const [today] = useState(() => getToday());
+    
     const [search, setSearch] = useState('');
 
     const [studentInfo, dispatch] = useReducer(
@@ -22,10 +23,58 @@ function App() {
     );
 
     const [selectedDate, setSelectedDate] = useState(today);
+
+    const isDuplicateStudentName = useCallback((
+        name: string,
+        excludeId?: number
+    ): boolean => {
+        return studentInfo.students.some(
+            student =>
+                student.id !== excludeId &&
+                student.name.trim() === name
+        );
+    }, [studentInfo.students]);
+
+    // 학생 이름 수정 처리
+    const handleUpdateStudent = useCallback((
+        id: number,
+        name: string
+    ): boolean => {
+
+        const isDuplicate = isDuplicateStudentName(name, id);
+
+        if (isDuplicate) {
+            alert('학생 이름이 중복되었습니다.');
+            return false;
+        }
+
+        dispatch({
+            type: ACTION_TYPES.UPDATE_STUDENT,
+            payload: { id, name }
+        }); 
+
+        return true;
+    }, [isDuplicateStudentName]);
+
+    // StudentForm 이름 중복 체크
+    const handleCheckDuplicate = useCallback((
+        name: string
+    ): boolean => {
+
+        const isDuplicate = isDuplicateStudentName(name);
+
+        if (isDuplicate) {
+            alert('학생 이름이 중복되었습니다.');
+            return false;
+        }
+
+        return true;
+    }, [isDuplicateStudentName]);
+
   
-    useEffect(()=>{
+    useEffect(() => {
         saveStudentData(studentInfo.students);
-    },[studentInfo]);
+    }, [studentInfo.students]);
 
     
     const {
@@ -38,24 +87,26 @@ function App() {
         selectedDate
     );
 
-  
+    const normalizedSearch = search.trim().toLowerCase();
+
     const filteredStudents = useMemo(() => {
         return studentInfo.students.filter(
-            student => student.name.toLowerCase().includes(
-                search.trim().toLowerCase()
-            )
+            student => student.name.toLowerCase().includes(normalizedSearch)
         );
-    }, [studentInfo.students, search]);
-
+    }, [studentInfo.students, normalizedSearch]);
     
     return (
         <div className="app">
 
             <h2>학생 출석부</h2>
             <input 
-                type ="date"
-                value ={selectedDate}
-                onChange={(e) => setSelectedDate(e.target.value)}
+                type="date"
+                value={selectedDate}
+                onChange={(e) => {
+                    if (e.target.value) {
+                        setSelectedDate(e.target.value);
+                    }
+                }}
             />
             
             <p className="subtitle">
@@ -73,8 +124,8 @@ function App() {
             {/* 학생 추가 */}
             <StudentForm
                 dispatch={dispatch}
-                today = {selectedDate}
-                students = {studentInfo.students}
+                today={selectedDate}
+                onCheckDuplicate={handleCheckDuplicate}
             />
 
             {/* 학생 검색 */}
@@ -86,15 +137,15 @@ function App() {
                     onChange={(e) => setSearch(e.target.value)}
                     placeholder="학생 이름 검색"
                 />
-
             </div>
 
             {/* 학생 목록 */}
             <StudentList
-                students ={filteredStudents}
+                students={filteredStudents}
                 dispatch={dispatch}
-                today = {selectedDate}
-                totalCount = {totalCount}
+                today={selectedDate}
+                totalCount={totalCount}
+                onUpdateStudent={handleUpdateStudent}
             />
         </div>
     );

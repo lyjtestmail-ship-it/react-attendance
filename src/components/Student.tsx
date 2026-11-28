@@ -10,12 +10,12 @@ import studentValidation from  "../utils/studentValidation";
 interface StudentProps extends StudentType {
     dispatch: Dispatch<StudentAction>;
     today:string;
-    students: StudentType[];
+    onUpdateStudent: (id: number, name: string) => boolean;   
 }
 
 
 // 학생들 정보에 dispatch , today 정보
-function Student({ id, name, attendance, dispatch , today, students}: StudentProps) {
+function Student({ id, name, attendance, dispatch , today , onUpdateStudent }: StudentProps) {
     const isHere = attendance[today];
 
     const [isEditing, setIsEditing] = useState(false);
@@ -35,6 +35,32 @@ function Student({ id, name, attendance, dispatch , today, students}: StudentPro
         });
     }
 
+    const handleEdit = () => {
+        setEditName(name);
+        setIsEditing(true);
+    }
+
+    const handleCancel = () => {
+        setEditName(name);
+        setIsEditing(false);   
+    }
+
+    const handleSave = () =>{
+        const trimEditName = studentValidation(editName)
+
+        if (typeof trimEditName !== 'string' )
+        {
+            alert('학생 이름을 입력해 주세요.');
+            return;
+        }
+
+        const result = onUpdateStudent(id, trimEditName);
+
+        if (!result) return;
+
+        setIsEditing(false);
+    }
+
     return (
         <div className="student-item">
             {isEditing ? (
@@ -45,45 +71,12 @@ function Student({ id, name, attendance, dispatch , today, students}: StudentPro
                         onChange={(e) => setEditName(e.target.value)}
                     />
                     <button
-                        onClick={() => {
-
-                            const trimEditName = studentValidation(editName)
-
-                            if (typeof trimEditName !== 'string' )
-                            {
-                                alert('학생 이름을 입력해 주세요.');
-                                return;
-                            }
-
-                            const isDuplicate = students.some(
-                                student => 
-                                    student.id !== id &&
-                                    student.name.trim() === trimEditName
-                            )
-
-                            if (isDuplicate){
-                                 alert('학생 이름이 중복 되었습니다')
-                                return ;
-                            }
-
-                            dispatch({
-                                type: ACTION_TYPES.UPDATE_STUDENT,
-                                payload: {
-                                    id,
-                                    name: trimEditName
-                                }
-                            });
-
-                            setIsEditing(false);
-                        }}
+                        onClick= {handleSave}
                     >
                         수정
                     </button>
                     <button 
-                        onClick={()=>{
-                            setEditName(name);
-                            setIsEditing(false);
-                        }}                        
+                        onClick = {handleCancel}
                     >
                         취소
                     </button>
@@ -92,18 +85,30 @@ function Student({ id, name, attendance, dispatch , today, students}: StudentPro
                 <>
                     <span className="student-name">{name}</span>
 
-                    <button onClick={() => setIsEditing(true)}>
+                    <button onClick= {handleEdit} 
+                    >
                         수정
                     </button>
                 </>
             )}
-               
+
             <div className="student-buttons">
                 <button
-                    className={isHere ? 'attendance-button' : 'absence-button'}
+                    className={
+                        isHere === true
+                            ? 'attendance-button'
+                            : isHere === false
+                                ? 'absence-button'
+                                : 'unknown-button'
+                    }
                     onClick = {handleMarkAttendance}
                 >
-                    {isHere ? '출석' : '결석'}
+                    {isHere === true
+                            ? '출석'
+                            : isHere === false
+                                ? '결석'
+                                : '미확인'
+                    }
                 </button>
 
                 <button

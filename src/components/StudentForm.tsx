@@ -1,39 +1,34 @@
 // C:\project\react\reducer\src\components\StudentForm.tsx
-import type { Dispatch }  from "react";
-import { memo, useState , useCallback } from 'react';
-import type { StudentType, StudentAction } from "../types/Students";
+import type { Dispatch, KeyboardEvent } from "react";
+import { memo, useState } from 'react';
+import type { StudentAction } from "../types/Students";
 import { ACTION_TYPES } from "../constants/ActionTypes";
 import studentValidation from  "../utils/studentValidation";
 
 interface StudentFormProps {
     dispatch: Dispatch<StudentAction>;
     today:string;
-    students: StudentType[];
+    onCheckDuplicate: (name: string) => boolean;
 }
 
 function StudentForm ({
     dispatch,
     today,
-    students
+    onCheckDuplicate
 } : StudentFormProps) {
 
     const [name, setName] = useState('');
 
-    const handleAddStudent = useCallback(() => {
+    const handleAddStudent = () => {
         const trimmedName = studentValidation(name);
         if ( typeof trimmedName !== 'string' ) {
             alert('학생 이름을 입력해 주세요.');
             return;
         }
 
-        const isDuplicate = students.some(
-            student => student.name.trim() === trimmedName
-        );
+        const result = onCheckDuplicate(trimmedName);
 
-        if (isDuplicate) {
-            alert('학생 이름이 중복 되었습니다')
-            return ;
-        } 
+        if (!result) return;
 
         dispatch({
             type: ACTION_TYPES.ADD_STUDENT,
@@ -41,8 +36,13 @@ function StudentForm ({
         });
 
         setName('');
-    //}, [name, today, dispatch]);
-    }, [name, today, dispatch, students]); 
+    }; 
+
+    const handleKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
+        if (e.key === 'Enter') {
+            handleAddStudent();
+        }
+    };
 
     return (
         
@@ -52,11 +52,7 @@ function StudentForm ({
                     type="text"
                     value={name}
                     onChange={(e) => setName(e.target.value)}
-                    onKeyDown={(e) => {
-                        if (e.key === 'Enter') {
-                            handleAddStudent();
-                        }
-                    }}
+                    onKeyDown={handleKeyDown}
                     placeholder="학생 이름을 입력하세요"
                 />
 
